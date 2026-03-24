@@ -1,0 +1,89 @@
+services:
+  postgres:
+    image: postgres:${POSTGRES_VERSION:-17-alpine}
+    container_name: ${POSTGRES_CONTAINER:-wallet-db}
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-wallet_db}
+      POSTGRES_USER: ${POSTGRES_USER:-user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pass}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./postgresql.conf:/etc/postgresql/postgresql.conf:ro
+    command: >
+      postgres
+      -c config_file=/etc/postgresql/postgresql.conf
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-user} -d ${POSTGRES_DB:-wallet_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - wallet-network
+
+  app:
+    build:
+      context: .
+      dockerfile: docker/app/Dockerfile
+    image: ${APP_IMAGE:-wallet-app}:${APP_TAG:-latest}
+    container_name: ${APP_CONTAINER:-wallet-app}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      # Профиль Spring
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILE:-dev}
+
+      # Подключение к БД
+      DB_URL: jdbc:postgresql://postgres:${POSTGRES_PORT:-5432}/${POSTGRES_DB:-wallet_db}
+      DB_USERNAME: ${POSTGRES_USER:-user}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-pass}
+      DB_MAX_POOL_SIZE: ${DB_MAX_POOL_SIZE:-10}
+      DB_MIN_IDLE: ${DB_MIN_IDLE:-5}
+
+      # JPA настройки
+      JPA_SHOW_SQL: ${JPA_SHOW_SQL:-false}
+
+      # Логирование
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      LOG_LEVEL_ROOT: ${LOG_LEVEL_ROOT:-INFO}
+
+      # Сервер
+      SERVER_PORT: ${SERVER_PORT:-8080}
+      TOMCAT_MAX_THREADS: ${TOMCAT_MAX_THREADS:-200}
+      TOMCAT_MAX_CONNECTIONS: ${TOMCAT_MAX_CONNECTIONS:-10000}
+
+      # Бизнес-параметры (можно менять через env)
+      MIN_DEPOSIT: ${MIN_DEPOSIT:-10}
+      MAX_DEPOSIT: ${MAX_DEPOSIT:-100000}
+      MIN_WITHDRAW: ${MIN_WITHDRAW:-1}
+      MAX_WITHDRAW: ${MAX_WITHDRAW:-10000}
+      MAINTENANCE_MODE: ${MAINTENANCE_MODE:-false}
+
+      # Java опции
+      JAVA_OPTS: ${JAVA_OPTS:--Xmx512m -Xms256m}
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    volumes:
+      # Логи
+      - ./logs:/app/logs
+
+      # Монтируем внешнюю папку с конфигурациями
+      - ./config:/config:ro
+
+      # Для разработки: монтируем JAR напрямую (опционально)
+      - ./target/wallet-service-0.0.1-SNAPSHOT.jar:/app/app.jar:ro
+    networks:
+      - wallet-network
+
+volumes:
+  postgres_data:
+    name: ${VOLUME_NAME:-wallet-postgres-data}
+
+networks:
+  wallet-network:
+    name: ${NETWORK_NAME:-wallet-network}
+    driver: bridge

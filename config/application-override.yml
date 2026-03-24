@@ -1,0 +1,11 @@
+# config/application-override.yml
+# Прямые значения для бизнес-параметров
+
+app:
+  business:
+    min-deposit: 10
+    max-deposit: 100000
+    min-withdraw: 5
+    max-withdraw: 10000
+    maintenance-mode: false
+    transaction-timeout-seconds: 30

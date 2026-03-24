@@ -1,0 +1,7 @@
+databaseChangeLog:
+  - include:
+      file: changeset/001-create-wallet-table.yml
+      relativeToChangelogFile: true
+  - include:
+      file: changeset/002-create-transaction-table.yml
+      relativeToChangelogFile: true

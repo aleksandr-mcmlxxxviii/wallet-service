@@ -1,0 +1,43 @@
+server:
+  port: 8080
+
+spring:
+  datasource:
+    url: jdbc:tc:postgresql:17-alpine:///testdb
+    driver-class-name: org.testcontainers.jdbc.ContainerDatabaseDriver
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: false
+        use_sql_comments: false
+
+  liquibase:
+    enabled: true
+    change-log: classpath:db/changelog/db.changelog-master.yml
+
+app:
+  business:
+    min-deposit: 10
+    max-deposit: 100000
+    min-withdraw: 1
+    max-withdraw: 10000
+    maintenance-mode: false
+
+logging:
+  level:
+    root: WARN
+    org.springframework: WARN
+    org.hibernate: WARN
+    org.hibernate.SQL: OFF
+    liquibase: WARN
+    liquibase.changelog: WARN
+    liquibase.executor: WARN
+    liquibase.lockservice: WARN
+    org.testcontainers: WARN
+    com.zaxxer.hikari: WARN
+    org.example.walletservice: INFO
+    sun: WARN
