@@ -133,7 +133,7 @@ ID кошелька:
 ## 6. Управление бизнес-параметрами
 ### Изменение параметров через application-override.yml
 параметр min-deposit: минимальная сумма пополнения
-```
+```text
 app:
   business:
     min-deposit: 5
@@ -162,7 +162,7 @@ JPA_SHOW_SQL=false
 LOG_LEVEL=WARN
 LOG_LEVEL_ROOT=WARN
 ```
-### Перезапустите контейнеры:
+### Перезапусть контейнеры:
 ```cmd
 docker-compose --env-file .env.dev down
 docker-compose --env-file .env.dev up -d
