@@ -206,7 +206,7 @@ class WalletControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(invalidJson))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value(containsString("Неверный формат JSON")));
+                .andExpect(jsonPath("$.message").value(containsString("Неверный тип операции")));
     }
 
     @Test
@@ -218,7 +218,7 @@ class WalletControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(invalidJson))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value(containsString("Ошибка валидации")));
+                .andExpect(jsonPath("$.message").value(containsString("walletId обязателен")));
     }
 
     @Test
@@ -230,6 +230,6 @@ class WalletControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(invalidJson))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value(containsString("Ошибка валидации")));
+                .andExpect(jsonPath("$.message").value(containsString("amount обязателен")));
     }
 }

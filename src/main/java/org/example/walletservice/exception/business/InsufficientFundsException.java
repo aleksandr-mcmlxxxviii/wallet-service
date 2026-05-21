@@ -11,14 +11,12 @@ import java.util.UUID;
 public class InsufficientFundsException extends RuntimeException {
 
     private final UUID walletId;
-    private final BigDecimal balance;
     private final BigDecimal requestedAmount;
 
-    public InsufficientFundsException(UUID walletId, BigDecimal balance, BigDecimal requestedAmount) {
-        super(String.format("Недостаточно средств в кошельке %s. Баланс: %s, Запрошено: %s",
-                walletId, balance, requestedAmount));
+    public InsufficientFundsException(UUID walletId, BigDecimal requestedAmount) {
+        super(String.format("Недостаточно средств в кошельке %s, Запрошено: %s",
+                walletId, requestedAmount));
         this.walletId = walletId;
-        this.balance = balance;
         this.requestedAmount = requestedAmount;
     }
 }

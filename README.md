@@ -10,6 +10,7 @@
 - Apache Maven 3.9.9
 
 ### Сборка и запуск
+### Примечание - в приведенных командах curl применимо для использования в CMD ОС windows
 ## 1. Сборка приложения и прогон тестов
 ### Сборка + тесты (тесты должны пройти успешно)
 ```
@@ -28,9 +29,7 @@ docker-compose --env-file .env.dev up --build -d
 ```
 docker-compose --env-file .env.prod up --build -d
 ```
-
-# !!!Далее описание подразумевает, что проект стартовал в Docker с профилем dev, шаг 3 стоит пропустить, либо с целью эксперимента оставить на потом!!!
-
+# Шаг 3 стоит пропустить, он лишь демонстрирует запуск приложения вне контейнера
 ## 3. Локальный запуск приложения, не БД 
 ### Запуск с профилем dev
 ```
@@ -42,11 +41,11 @@ mvn spring-boot:run "-Dspring-boot.run.profiles=prod"
 ```
 ## 4. Создание тестового кошелька
 ### Подключение к БД
-```cmd
-docker exec -it wallet-db psql -U user -d wallet_db
+```
+docker exec -it wallet-db-dev psql -U user -d wallet_db
 ```
 ### Создание кошелька
-```SQL
+```sql
 INSERT INTO wallets (id, balance)
 VALUES ('123e4567-e89b-12d3-a456-426614174000', 1000)
 ON CONFLICT (id) DO NOTHING;
@@ -144,42 +143,44 @@ app:
     transaction-timeout-seconds: 30
 ```
 ### Применить изменения без перезапуска
-```cmd
+```
 curl -X POST http://localhost:8080/actuator/refresh
 ```
 ### Проверить, что изменения применились
-Выполнить шаг (Обработка ошибок: -> Сумма пополнения меньше минимально допустимой:).
+Выполнить шаг (Обработка ошибок: -> Сумма пополнения меньше минимально допустимой).
 Теперь ответ должен быть успешным (200 OK)
 
 ## 7. Изменение конфигурации приложения (уровни логирования через переменные окружения)
 ### Проверить, текущие уровни логирования
-```cmd
+```
 curl http://localhost:8080/actuator/loggers/org.example.walletservice
 ```
 ### Изменить уровни логирования в .env.dev
-```
+```text
 JPA_SHOW_SQL=false
 LOG_LEVEL=WARN
 LOG_LEVEL_ROOT=WARN
 ```
 ### Перезапусть контейнеры:
-```cmd
+```
 docker-compose --env-file .env.dev down
+```
+```
 docker-compose --env-file .env.dev up -d
-
+```
 или
-
+```
 docker-compose --env-file .env.dev up -d --force-recreate
 ```
 ### Проверить, текущие уровни логирования
-```cmd
+```
 curl http://localhost:8080/actuator/loggers/org.example.walletservice
 ```
 ### Выполнить запрос на пополнение баланса, убедится в отсутствии вывода SQL
 
 ## 8. Изменение конфигурации PostgreSQL без перезапуска контейнера
 ### Текущие параметры БД
-```cmd
+```
 docker exec -it wallet-db-dev psql -U user -d wallet_db -c "SHOW log_connections;"
 ```
 ### Меняем параметры БД в postgresql.conf
@@ -187,11 +188,11 @@ docker exec -it wallet-db-dev psql -U user -d wallet_db -c "SHOW log_connections
 log_connections = on
 ```
 ### Применить изменения без перезапуска контейнера:
-```cmd
+```
 docker exec -it wallet-db-dev psql -U user -d wallet_db -c "SELECT pg_reload_conf();"
 ```
 ### Проверить, что изменения применились:
-```cmd
+```
 docker exec -it wallet-db-dev psql -U user -d wallet_db -c "SHOW log_connections;"
 ```
 ## 9. Нагрузочное тестирование
@@ -199,7 +200,7 @@ docker exec -it wallet-db-dev psql -U user -d wallet_db -c "SHOW log_connections
 **Windows:**
 1. Скачать Apache HTTP Server с [apachelounge.com](https://www.apachelounge.com/download/)
 2. Распаковать в `C:\Apache24`
-3. Добавить `C:\Apache24\bin` в PATH
+3. Добавить `C:\Apache24\bin` в переменную окружения PATH
 
 **Проверка установки:**
 ```bash

@@ -1,5 +1,7 @@
 package org.example.walletservice.repository;
 
+import org.example.walletservice.repository.result.TransactionResult;
+
 import java.math.BigDecimal;
 import java.util.UUID;
 
@@ -17,5 +19,5 @@ public interface WalletRepositoryCustom {
      * @param operationType тип операции (DEPOSIT или WITHDRAW)
      * @return новый баланс кошелька или null, если операция не выполнена
      */
-    BigDecimal executeWalletTransaction(UUID walletId, BigDecimal amount, String operationType);
+    TransactionResult executeWalletTransaction(UUID walletId, BigDecimal amount, String operationType);
 }

@@ -10,7 +10,7 @@ import java.util.UUID;
  */
 public interface WalletService {
 
-    void processTransaction(WalletRequest request);
+    WalletResponse processTransaction(WalletRequest request);
 
     WalletResponse getBalance(UUID walletId);
 }

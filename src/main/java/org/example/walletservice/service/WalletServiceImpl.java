@@ -5,16 +5,15 @@ import lombok.extern.slf4j.Slf4j;
 import org.example.walletservice.config.BusinessProperties;
 import org.example.walletservice.dto.WalletRequest;
 import org.example.walletservice.dto.WalletResponse;
-import org.example.walletservice.entity.Wallet;
 import org.example.walletservice.enums.OperationType;
 import org.example.walletservice.exception.business.InsufficientFundsException;
 import org.example.walletservice.exception.business.InvalidOperationException;
 import org.example.walletservice.exception.business.WalletNotFoundException;
 import org.example.walletservice.repository.WalletRepository;
 import org.example.walletservice.repository.WalletRepositoryCustom;
+import org.example.walletservice.repository.result.TransactionResult;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
-import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,30 +35,39 @@ public class WalletServiceImpl implements WalletService {
     @Override
     @Transactional
     @CacheEvict(value = "walletBalance", key = "#request.walletId")
-    public void processTransaction(WalletRequest request) {
+    public WalletResponse processTransaction(WalletRequest request) {
         UUID walletId = request.getWalletId();
         BigDecimal amount = request.getAmount();
-        String operationType = request.getOperationType().name();
+        OperationType operationType = request.getOperationType();
 
         log.debug("Обработка транзакции: кошелек={}, операция={}, сумма={}",
                 walletId, operationType, amount);
 
-        try {
-            validateOperation(request.getOperationType(), amount);
+        validateOperation(operationType, amount);
 
-            BigDecimal newBalance = walletRepositoryCustom.executeWalletTransaction(
-                    walletId, amount, operationType);
+        TransactionResult result = walletRepositoryCustom.executeWalletTransaction(
+                walletId,
+                amount,
+                operationType.name()
+        );
 
-            if (newBalance == null) {
-                handleFailedTransaction(walletId, amount, operationType);
-            } else {
+        switch (result.getStatus()) {
+            case SUCCESS:
                 log.info("Транзакция успешно выполнена: кошелек={}, операция={}, сумма={}, новый баланс={}",
-                        walletId, operationType, amount, newBalance);
-            }
+                        walletId, operationType, amount, result.getNewBalance());
+                return new WalletResponse(walletId, result.getNewBalance());
 
-        } catch (DataAccessException e) {
-            log.error("Ошибка базы данных при выполнении транзакции: кошелек={}", walletId, e);
-            throw new RuntimeException("Ошибка базы данных при обработке транзакции", e);
+            case WALLET_NOT_FOUND:
+                log.warn("Кошелек не найден: {}", walletId);
+                throw new WalletNotFoundException(walletId);
+
+            case INSUFFICIENT_FUNDS:
+                log.warn("Недостаточно средств: кошелек={}, запрошено={}", walletId, amount);
+                throw new InsufficientFundsException(walletId, amount);
+
+            default:
+                log.error("Неизвестный статус транзакции: {} для кошелька={}", result.getStatus(), walletId);
+                throw new IllegalStateException("Неожиданный статус транзакции: " + result.getStatus());
         }
     }
 
@@ -80,49 +88,20 @@ public class WalletServiceImpl implements WalletService {
         }
     }
 
-    /**
-     * Обработка неудачной транзакции.
-     */
-    private void handleFailedTransaction(UUID walletId, BigDecimal amount, String operationType) {
-        if (OperationType.WITHDRAW.name().equals(operationType)) {
-            BigDecimal currentBalance = walletRepository.findById(walletId)
-                    .map(Wallet::getBalance)
-                    .orElse(null);
-
-            if (currentBalance == null) {
-                log.warn("Кошелек не найден при снятии средств: {}", walletId);
-                throw new WalletNotFoundException(walletId);
-            } else {
-                log.warn("Недостаточно средств: кошелек={}, баланс={}, запрошено={}",
-                        walletId, currentBalance, amount);
-                throw new InsufficientFundsException(walletId, currentBalance, amount);
-            }
-        } else {
-            log.warn("Кошелек не найден при пополнении: {}", walletId);
-            throw new WalletNotFoundException(walletId);
-        }
-    }
-
     @Override
     @Transactional(readOnly = true)
     @Cacheable(value = "walletBalance", key = "#walletId")
     public WalletResponse getBalance(UUID walletId) {
         log.debug("Получение баланса кошелька: {}", walletId);
 
-        try {
-            WalletResponse response = walletRepository.findById(walletId)
-                    .map(wallet -> WalletResponse.builder()
-                            .walletId(wallet.getId())
-                            .balance(wallet.getBalance())
-                            .build())
-                    .orElseThrow(() -> new WalletNotFoundException(walletId));
-
-            log.debug("Баланс кошелька {}: {}", walletId, response.getBalance());
-            return response;
-
-        } catch (DataAccessException e) {
-            log.error("Ошибка базы данных при получении баланса: кошелек={}", walletId, e);
-            throw new RuntimeException("Ошибка базы данных при получении баланса", e);
-        }
+        return walletRepository.findById(walletId)
+                .map(wallet -> WalletResponse.builder()
+                        .walletId(wallet.getId())
+                        .balance(wallet.getBalance())
+                        .build())
+                .orElseThrow(() -> {
+                    log.warn("Кошелек не найден: {}", walletId);
+                    return new WalletNotFoundException(walletId);
+                });
     }
 }

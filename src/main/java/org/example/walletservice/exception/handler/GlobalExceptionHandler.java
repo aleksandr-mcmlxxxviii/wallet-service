@@ -18,6 +18,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * Глобальный обработчик исключений.
@@ -36,8 +37,8 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(InsufficientFundsException.class)
     public ResponseEntity<ErrorResponse> handleInsufficientFunds(InsufficientFundsException ex, HttpServletRequest request) {
-        log.error("Недостаточно средств в кошельке {}: баланс={}, запрошено={}",
-                ex.getWalletId(), ex.getBalance(), ex.getRequestedAmount());
+        log.error("Недостаточно средств в кошельке {}: запрошено={}",
+                ex.getWalletId(), ex.getRequestedAmount());
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(new ErrorResponse(ex.getMessage(), HttpStatus.BAD_REQUEST.value(), request.getRequestURI()));
     }
@@ -64,9 +65,12 @@ public class GlobalExceptionHandler {
             String errorMessage = error.getDefaultMessage();
             errors.put(fieldName, errorMessage);
         });
+
+        String formattedErrors = String.join(", ", errors.values());
+
         log.error("Ошибка валидации: {}", errors);
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(new ErrorResponse("Ошибка валидации: " + errors, HttpStatus.BAD_REQUEST.value(), request.getRequestURI()));
+                .body(new ErrorResponse("Ошибка валидации: " + formattedErrors, HttpStatus.BAD_REQUEST.value(), request.getRequestURI()));
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
@@ -82,9 +86,15 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ErrorResponse> handleInvalidJson(HttpMessageNotReadableException ex, HttpServletRequest request) {
-        log.error("Неверный формат JSON: {}", ex.getMessage());
+        String message = "Неверный формат JSON";
+
+        if (ex.getMessage() != null && ex.getMessage().contains("OperationType")) {
+            message = "Неверный тип операции. Допустимые значения: DEPOSIT, WITHDRAW";
+        }
+
+        log.error("Ошибка парсинга запроса: {}", message);
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(new ErrorResponse("Неверный формат JSON", HttpStatus.BAD_REQUEST.value(), request.getRequestURI()));
+                .body(new ErrorResponse(message, HttpStatus.BAD_REQUEST.value(), request.getRequestURI()));
     }
 
     @ExceptionHandler(DataAccessException.class)
