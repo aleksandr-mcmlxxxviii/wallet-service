@@ -60,6 +60,24 @@ class WalletControllerTest {
         testWalletId = savedWallet.getId();
     }
 
+    /**
+     * Утилитарный метод для формирования JSON-запроса к эндпоинту /api/v1/wallet
+     *
+     * @param walletId      UUID кошелька
+     * @param operationType тип операции (DEPOSIT или WITHDRAW)
+     * @param amount        сумма операции
+     * @return JSON-строка для отправки в теле запроса
+     */
+    private static String transactionRequest(UUID walletId, OperationType operationType, int amount) {
+        return String.format("""
+                {
+                    "walletId": "%s",
+                    "operationType": "%s",
+                    "amount": %d
+                }
+                """, walletId, operationType, amount);
+    }
+
     private WalletRequest createRequest(UUID walletId, OperationType operationType, BigDecimal amount) {
         WalletRequest request = new WalletRequest();
         request.setWalletId(walletId);
@@ -80,12 +98,14 @@ class WalletControllerTest {
     @Test
     @DisplayName("POST /api/v1/wallet - пополнение кошелька (DEPOSIT)")
     void deposit_ShouldIncreaseBalance() throws Exception {
-        WalletRequest request = createRequest(testWalletId, OperationType.DEPOSIT, BigDecimal.valueOf(500));
+        String requestBody = transactionRequest(testWalletId, OperationType.DEPOSIT, 500);
 
         mockMvc.perform(post("/api/v1/wallet")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(request)))
-                .andExpect(status().isOk());
+                        .content(requestBody))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.walletId").value(testWalletId.toString()))
+                .andExpect(jsonPath("$.balance").value(1500.00));
 
         Wallet updatedWallet = walletRepository.findById(testWalletId).orElseThrow();
         assertThat(updatedWallet.getBalance()).isEqualByComparingTo(BigDecimal.valueOf(1500));
@@ -94,12 +114,14 @@ class WalletControllerTest {
     @Test
     @DisplayName("POST /api/v1/wallet - снятие средств (WITHDRAW)")
     void withdraw_ShouldDecreaseBalance() throws Exception {
-        WalletRequest request = createRequest(testWalletId, OperationType.WITHDRAW, BigDecimal.valueOf(300));
+        String requestBody = transactionRequest(testWalletId, OperationType.WITHDRAW, 300);
 
         mockMvc.perform(post("/api/v1/wallet")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(request)))
-                .andExpect(status().isOk());
+                        .content(requestBody))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.walletId").value(testWalletId.toString()))
+                .andExpect(jsonPath("$.balance").value(700));
 
         Wallet updatedWallet = walletRepository.findById(testWalletId).orElseThrow();
         assertThat(updatedWallet.getBalance()).isEqualByComparingTo(BigDecimal.valueOf(700));
@@ -108,11 +130,11 @@ class WalletControllerTest {
     @Test
     @DisplayName("POST /api/v1/wallet - ошибка при недостатке средств (400)")
     void withdraw_InsufficientFunds_ShouldReturn400() throws Exception {
-        WalletRequest request = createRequest(testWalletId, OperationType.WITHDRAW, BigDecimal.valueOf(2000));
+        String requestBody = transactionRequest(testWalletId, OperationType.WITHDRAW, 2000);
 
         mockMvc.perform(post("/api/v1/wallet")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(request)))
+                        .content(requestBody))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value(containsString("Недостаточно средств")));
     }
@@ -131,11 +153,11 @@ class WalletControllerTest {
     @DisplayName("POST /api/v1/wallet - пополнение несуществующего кошелька (404)")
     void deposit_WalletNotFound_ShouldReturn404() throws Exception {
         UUID nonExistentId = UUID.randomUUID();
-        WalletRequest request = createRequest(nonExistentId, OperationType.DEPOSIT, BigDecimal.valueOf(100));
+        String requestBody = transactionRequest(nonExistentId, OperationType.DEPOSIT, 100);
 
         mockMvc.perform(post("/api/v1/wallet")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(request)))
+                        .content(requestBody))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value(containsString("Кошелек не найден")));
     }
@@ -144,11 +166,11 @@ class WalletControllerTest {
     @DisplayName("POST /api/v1/wallet - снятие с несуществующего кошелька (404)")
     void withdraw_WalletNotFound_ShouldReturn404() throws Exception {
         UUID nonExistentId = UUID.randomUUID();
-        WalletRequest request = createRequest(nonExistentId, OperationType.WITHDRAW, BigDecimal.valueOf(100));
+        String requestBody = transactionRequest(nonExistentId, OperationType.WITHDRAW, 100);
 
         mockMvc.perform(post("/api/v1/wallet")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(request)))
+                        .content(requestBody))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value(containsString("Кошелек не найден")));
     }
@@ -164,13 +186,19 @@ class WalletControllerTest {
     @Test
     @DisplayName("POST /api/v1/wallet - невалидный JSON (400)")
     void processTransaction_InvalidJson_ShouldReturn400() throws Exception {
-        String invalidJson = "{\"walletId\": \"123e4567-e89b-12d3-a456-426614174000\", \"operationType\": \"DEPOSIT\"}";
+        String invalidJson = String.format("""
+        {
+            "walletId": "%s",
+            "operationType":,
+            "amount"
+        }
+        """, testWalletId);
 
         mockMvc.perform(post("/api/v1/wallet")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(invalidJson))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value(containsString("Ошибка валидации")));
+                .andExpect(jsonPath("$.message").value(containsString("Неверный формат JSON")));
     }
 
     @Test
@@ -200,7 +228,13 @@ class WalletControllerTest {
     @Test
     @DisplayName("POST /api/v1/wallet - неверный тип операции (400)")
     void processTransaction_InvalidOperationType_ShouldReturn400() throws Exception {
-        String invalidJson = "{\"walletId\": \"" + testWalletId + "\", \"operationType\": \"INVALID\", \"amount\": 100}";
+        String invalidJson = String.format("""
+        {
+            "walletId": "%s",
+            "operationType": "INVALID",
+            "amount": 100
+        }
+        """, testWalletId);
 
         mockMvc.perform(post("/api/v1/wallet")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -212,24 +246,34 @@ class WalletControllerTest {
     @Test
     @DisplayName("POST /api/v1/wallet - отсутствует walletId (400)")
     void processTransaction_MissingWalletId_ShouldReturn400() throws Exception {
-        String invalidJson = "{\"operationType\": \"DEPOSIT\", \"amount\": 100}";
+        String invalidJson = """
+        {
+            "operationType": "DEPOSIT",
+            "amount": 100
+        }
+        """;
 
         mockMvc.perform(post("/api/v1/wallet")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(invalidJson))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value(containsString("walletId обязателен")));
+                .andExpect(jsonPath("$.message").value(containsString("walletId обязательный параметр")));
     }
 
     @Test
     @DisplayName("POST /api/v1/wallet - отсутствует amount (400)")
     void processTransaction_MissingAmount_ShouldReturn400() throws Exception {
-        String invalidJson = "{\"walletId\": \"" + testWalletId + "\", \"operationType\": \"DEPOSIT\"}";
+        String invalidJson = String.format("""
+        {
+            "walletId": "%s",
+            "operationType": "DEPOSIT"
+        }
+        """, testWalletId);
 
         mockMvc.perform(post("/api/v1/wallet")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(invalidJson))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value(containsString("amount обязателен")));
+                .andExpect(jsonPath("$.message").value(containsString("amount обязательный параметр")));
     }
 }

@@ -20,13 +20,13 @@ import java.util.UUID;
 @Builder
 public class WalletRequest {
 
-    @NotNull(message = "walletId обязателен")
+    @NotNull(message = "walletId обязательный параметр")
     private UUID walletId;
 
-    @NotNull(message = "operationType обязателен")
+    @NotNull(message = "operationType обязательный параметр")
     private OperationType operationType;
 
-    @NotNull(message = "amount обязателен")
+    @NotNull(message = "amount обязательный параметр")
     @Positive(message = "amount должен быть положительным")
     private BigDecimal amount;
 }

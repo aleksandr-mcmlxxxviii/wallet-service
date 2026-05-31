@@ -58,15 +58,12 @@ public class WalletServiceImpl implements WalletService {
                 return new WalletResponse(walletId, result.getNewBalance());
 
             case WALLET_NOT_FOUND:
-                log.warn("Кошелек не найден: {}", walletId);
                 throw new WalletNotFoundException(walletId);
 
             case INSUFFICIENT_FUNDS:
-                log.warn("Недостаточно средств: кошелек={}, запрошено={}", walletId, amount);
                 throw new InsufficientFundsException(walletId, amount);
 
             default:
-                log.error("Неизвестный статус транзакции: {} для кошелька={}", result.getStatus(), walletId);
                 throw new IllegalStateException("Неожиданный статус транзакции: " + result.getStatus());
         }
     }
