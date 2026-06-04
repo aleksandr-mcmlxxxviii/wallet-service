@@ -14,6 +14,8 @@ import java.util.UUID;
 
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
@@ -41,7 +43,7 @@ class WalletApiTest {
 
         jdbcTemplate.update(
                 "INSERT INTO wallets (id, balance) VALUES (?, ?)",
-                TEST_WALLET_ID.toString(), 1000
+                TEST_WALLET_ID, 1000
         );
     }
 
@@ -75,7 +77,8 @@ class WalletApiTest {
                 Integer.class,
                 walletId
         );
-        assert balance == expectedBalance;
+        assertNotNull(balance, "Баланс пуст для walletId: " + walletId);
+        assertEquals(expectedBalance, balance);
     }
 
     @Test
